@@ -1,0 +1,67 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: chatapp-postgres-dev
+    environment:
+      POSTGRES_DB: chatapp
+      POSTGRES_USER: chatapp_user
+      POSTGRES_PASSWORD: chatapp123
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_dev_data:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+    networks:
+      - chatapp-network
+
+  # Backend API (Development)
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    container_name: chatapp-backend-dev
+    environment:
+      DATABASE_URL: postgresql://chatapp_user:chatapp123@postgres:5432/chatapp
+      JWT_SECRET: dev-jwt-secret-key
+      PORT: 3000
+      NODE_ENV: development
+      FRONTEND_URL: http://localhost:5173
+    ports:
+      - "3000:3000"
+    depends_on:
+      - postgres
+    networks:
+      - chatapp-network
+    volumes:
+      - ./backend:/app:cached
+      - /app/node_modules
+    restart: unless-stopped
+
+  # Frontend React App (Development)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    container_name: chatapp-frontend-dev
+    environment:
+      VITE_API_URL: http://localhost:3000
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+    networks:
+      - chatapp-network
+    volumes:
+      - ./frontend:/app:cached
+      - /app/node_modules
+    restart: unless-stopped
+
+volumes:
+  postgres_dev_data:
+
+networks:
+  chatapp-network:
+    driver: bridge
